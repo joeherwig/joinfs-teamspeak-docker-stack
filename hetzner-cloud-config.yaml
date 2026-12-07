@@ -91,6 +91,7 @@ write_files:
         python3 ts3init.py --admins list the members of the Server Admin group and exit
         python3 ts3init.py --keys   print all unredeemed privilege keys (incl. first-start key) and exit
         python3 ts3init.py --token  print a fresh one-time Server Admin privilege key and exit
+        python3 ts3init.py --revoke-keys  delete all unused Server Admin privilege keys and exit
       """
       import os
       import socket
@@ -331,9 +332,9 @@ write_files:
 
 
       def remove_initial_tokens(sock):
-          """Delete unredeemed privilege keys without a description (the one TeamSpeak generates on first
-          start). While one exists, every client is prompted for it on connect. Keys created with
-          `--token` carry a description and are left alone."""
+          """Delete TeamSpeak's unredeemed first-start privilege key (description empty or "default
+          serveradmin privilege key"). While it exists, clients are prompted for it on connect. Other
+          keys, such as those created with `--token`, are left alone."""
           resp = send_cmd(sock, 'tokenlist')
           if 'error id=1281' in resp:  # database empty result: no tokens
               print("  --   no unredeemed privilege keys", flush=True)
@@ -347,10 +348,10 @@ write_files:
           for t in tokens:
               desc = t.get('token_description', '').strip()
               shown = f"{t['token'][:4]}... type={t.get('token_type')} id1={t.get('token_id1')} description='{desc}'"
-              if desc:
+              if desc and desc.lower() != 'default serveradmin privilege key':
                   print(f"  --   kept {shown}", flush=True)
                   continue
-              r = send_cmd(sock, f"tokendelete token={t['token']}")
+              r = send_cmd(sock, f"tokendelete token={ts_escape(t['token'])}")
               print(f"  {'OK  ' if ok(r) else 'WARN'} removed {shown}", flush=True)
 
 
@@ -365,6 +366,26 @@ write_files:
           for t in parse_ts(resp):
               if 'token' in t:
                   print(f"{t['token']}   (group id {t.get('token_id1')}, '{t.get('token_description', '')}')", flush=True)
+
+
+      def revoke_keys(sock, sgid):
+          """Delete all unredeemed privilege keys for the Server Admin group."""
+          resp = send_cmd(sock, 'tokenlist')
+          if 'error id=1281' in resp:
+              print("No unredeemed privilege keys.", flush=True)
+              return
+          if not ok(resp):
+              sys.exit(f"ERROR: tokenlist failed: {resp.strip()}")
+          keys = [t['token'] for t in parse_ts(resp)
+                  if 'token' in t and t.get('token_type') == '0' and t.get('token_id1') == sgid]
+          failed = 0
+          for key in keys:
+              r = send_cmd(sock, f'tokendelete token={ts_escape(key)}')
+              failed += not ok(r)
+              print(f"  {'OK  ' if ok(r) else 'WARN'} revoke {key[:4]}...{'' if ok(r) else '  <- ' + error_line(r)}", flush=True)
+          if failed:
+              sys.exit(f"ERROR: {failed} Server Admin privilege key(s) could not be revoked.")
+          print(f"Revoked {len(keys)} Server Admin privilege key(s).", flush=True)
 
 
       def print_admins(sock, sgid):
@@ -401,6 +422,12 @@ write_files:
 
           if '--keys' in sys.argv[1:]:
               print_keys(sock)
+              send_cmd(sock, 'quit')
+              sock.close()
+              return
+
+          if '--revoke-keys' in sys.argv[1:]:
+              revoke_keys(sock, sgid)
               send_cmd(sock, 'quit')
               sock.close()
               return

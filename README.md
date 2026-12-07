@@ -182,28 +182,46 @@ only in the container log (`docker compose logs teamspeak`).
 
 ### Becoming server admin
 
-1. **Admin password (recommended, keep it in your key vault).** `TS3_SERVERADMIN_PASSWORD` from `.env`
-   is the `serveradmin` password. Connect with the TeamSpeak client, open its *ServerQuery Login*
-   dialog and log in with user `serveradmin` and that password. This grants admin rights for that
-   connection only, nothing is stored on your identity. `ts3init` removes TeamSpeak's unredeemed
-   first-start privilege key, so users are never prompted for a key on connect.
-2. **Privilege key (permanent admin on your identity, and clears the "privilege key" dialog).**
-   TeamSpeak creates a first-start key that is only logged on the very first boot. If the log is
-   gone, print it from the database:
+Admin rights in the TeamSpeak client (for example to delete channels) come from a one-time
+**privilege key**. `ts3init` deletes TeamSpeak's first-start key, so that users aren't prompted for
+a key on connect. Generate a new one whenever you need it.
+
+1. On the docker host, in the stack folder, while the stack is running:
 
    ```bash
-   docker compose run --rm ts3init python3 /ts3init.py --keys
+   docker compose run --rm --no-deps ts3init python3 /ts3init.py --token
    ```
 
-   The key described as `default serveradmin privilege key` is the one the dialog asks for. Or
-   generate a new one-time key on the docker host:
+   `--no-deps` leaves the running services alone, so nothing is restarted.
+2. In the TeamSpeak client, connected to the server, choose *Permissions → Use Privilege Key*
+   (German client: *Rechte → Berechtigungsschlüssel benutzen*) and paste the key.
 
-   ```bash
-   docker compose run --rm ts3init python3 /ts3init.py --token
-   ```
+Your TeamSpeak identity joins the Server Admin group permanently and the key is used up. Generate
+another key for each further admin or identity. An unused key gives admin rights to whoever has it.
 
-   Then use *Permissions → Use Privilege Key* in the client and paste it. Your identity joins the
-   Server Admin group permanently; the key is then used up.
+| Show | Command |
+|---|---|
+| Unused privilege keys (printed in full) | `docker compose run --rm --no-deps ts3init python3 /ts3init.py --keys` |
+| Members of the Server Admin group | `docker compose run --rm --no-deps ts3init python3 /ts3init.py --admins` |
+
+#### Revoking admin keys and admin rights
+
+Delete **all unused** Server Admin privilege keys:
+
+```bash
+docker compose run --rm --no-deps ts3init python3 /ts3init.py --revoke-keys
+```
+
+This doesn't affect people who have already used a key: they stay admin. To remove someone's admin
+rights, right-click them in the TeamSpeak client and untick *Server Admin* under *Server Groups*
+(German client: *Servergruppen*). List all current admins, including offline ones, with `--admins`
+(see the table above).
+
+`TS3_SERVERADMIN_PASSWORD` from `.env` is the password of the `serveradmin` ServerQuery account,
+which `ts3init` and `tsapi` use. You don't type it into the TeamSpeak client.
+
+`ts3init` recreates any missing channel of its built-in list on its next run. To delete one of those
+for good, also remove it from `CHANNEL_NAMES` in `ts3init.py`.
 
 ---
 
