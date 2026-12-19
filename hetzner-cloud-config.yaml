@@ -526,6 +526,9 @@ write_files:
             - --comswebhookmethod
             - PUT
             - --websocketlog
+            # accept non-pilot aircraft (AI, replayed recordings) from peers - without it the hub drops
+            # them on receipt and the WebSocket feed only ever shows pilots
+            - --multiobjects
           volumes:
             - joinfs_data:/JoinFS-CONSOLE/JoinFS-CONSOLE
           ports:
