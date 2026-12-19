@@ -25,7 +25,12 @@ The stack is five containers plus a one-shot bootstrap job:
   connected aircraft's COM1/COM2 frequency changes (`--comswebhookuri http://tsapi:8081/usertochannel
   --comswebhookmethod PUT`), and also exposes a live WebSocket feed of aircraft data
   (`--websocket --websocketport 8765`) and a `whazzup.txt` feed (`--whazzup`) for external maps/status
-  pages. `--hubname`/`--hubdomain` control how the hub appears in JoinFS's public hub list; they are
+  pages. `--multiobjects` lets the hub accept more than one aircraft from each connected client:
+  besides the pilot's own aircraft, the AI traffic a client broadcasts and the aircraft of a recording
+  it replays. Without it the hub drops those on receipt, and the WebSocket feed only ever
+  shows the pilots themselves. The client still has to broadcast them: replayed recordings are
+  broadcast by default, other AI traffic only when the client turns broadcasting on for it.
+  `--hubname`/`--hubdomain` control how the hub appears in JoinFS's public hub list; they are
   unrelated to anything TeamSpeak-side (see [How channel switching works](#how-channel-switching-works)).
 - **`tsapi`** (this repo's `tsquery_api/`) — a small Flask service that receives the JoinFS webhook,
   talks to TeamSpeak over the ServerQuery protocol (raw text protocol on TCP port 10011), and moves
